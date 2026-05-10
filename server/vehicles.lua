@@ -33,10 +33,47 @@ local function normalize(row)
     return row
 end
 
+local function validateJsonPayload(name, value, maxKeys, maxJsonLength)
+    if value == nil or not GCore.Security then
+        return true
+    end
+
+    local ok, reason = GCore.Security.ValidateTable(value, maxKeys or 64, maxJsonLength or 8192)
+
+    if not ok then
+        GCore.Security.Log('rejected', 'vehicle payload rejected', {
+            field = name,
+            reason = reason
+        })
+        return false
+    end
+
+    return true
+end
+
 function Vehicles.Create(characterId, plate, model, props, garage, metadata)
+    if GCore.Security and not GCore.Security.CanMutate('CreateOwnedVehicle') then
+        return nil
+    end
+
     characterId = tonumber(characterId)
 
     if not characterId or type(plate) ~= 'string' or plate == '' or type(model) ~= 'string' or model == '' then
+        return nil
+    end
+
+    if #plate > 16 or #model > 64 then
+        if GCore.Security then
+            GCore.Security.Log('rejected', 'vehicle create rejected for oversized plate/model', {
+                plate = plate,
+                model = model
+            })
+        end
+
+        return nil
+    end
+
+    if not validateJsonPayload('props', props, 128, 16384) or not validateJsonPayload('metadata', metadata, 64, 8192) then
         return nil
     end
 
@@ -82,6 +119,10 @@ function Vehicles.GetByCharacter(characterId)
 end
 
 function Vehicles.Update(vehicleId, data)
+    if GCore.Security and not GCore.Security.CanMutate('UpdateOwnedVehicle') then
+        return false
+    end
+
     if type(data) ~= 'table' then
         return false
     end
@@ -89,6 +130,18 @@ function Vehicles.Update(vehicleId, data)
     local current = Vehicles.GetById(vehicleId)
 
     if not current then
+        return false
+    end
+
+    if data.plate ~= nil and (type(data.plate) ~= 'string' or data.plate == '' or #data.plate > 16) then
+        return false
+    end
+
+    if data.model ~= nil and (type(data.model) ~= 'string' or data.model == '' or #data.model > 64) then
+        return false
+    end
+
+    if not validateJsonPayload('props', data.props, 128, 16384) or not validateJsonPayload('metadata', data.metadata, 64, 8192) then
         return false
     end
 
@@ -112,6 +165,10 @@ function Vehicles.Update(vehicleId, data)
 end
 
 function Vehicles.Delete(vehicleId)
+    if GCore.Security and not GCore.Security.CanMutate('DeleteOwnedVehicle') then
+        return false
+    end
+
     return Database.Execute('DELETE FROM gcore_vehicles WHERE id = ?', {
         vehicleId
     }) > 0

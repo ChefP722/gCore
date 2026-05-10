@@ -239,6 +239,4 @@ MySQL.ready(function()
     end
 end)
 
-exports('Fetch', Database.Fetch)
-exports('Execute', Database.Execute)
-exports('Insert', Database.Insert)
+exports('IsSchemaReady', Database.IsSchemaReady)

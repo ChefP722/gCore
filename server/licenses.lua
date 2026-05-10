@@ -58,8 +58,34 @@ function Licenses.Get(characterId)
 end
 
 function Licenses.Add(characterId, licenseType, data, issuedBy, expiresAt)
+    if GCore.Security and not GCore.Security.CanMutate('AddLicense') then
+        return false
+    end
+
     if not characterId or type(licenseType) ~= 'string' or licenseType == '' then
         return false
+    end
+
+    if #licenseType > 64 then
+        if GCore.Security then
+            GCore.Security.Log('rejected', 'license type too long', {
+                license = licenseType
+            })
+        end
+
+        return false
+    end
+
+    if data ~= nil and GCore.Security then
+        local ok, reason = GCore.Security.ValidateTable(data, 32, 2048)
+
+        if not ok then
+            GCore.Security.Log('rejected', 'license payload rejected', {
+                license = licenseType,
+                reason = reason
+            })
+            return false
+        end
     end
 
     Database.Execute([[
@@ -80,6 +106,10 @@ function Licenses.Add(characterId, licenseType, data, issuedBy, expiresAt)
 end
 
 function Licenses.Remove(characterId, licenseType)
+    if GCore.Security and not GCore.Security.CanMutate('RemoveLicense') then
+        return false
+    end
+
     local removed = Database.Execute('DELETE FROM gcore_licenses WHERE character_id = ? AND type = ?', {
         characterId,
         licenseType

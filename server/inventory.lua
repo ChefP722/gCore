@@ -57,10 +57,18 @@ function Inventory.GetProvider()
 end
 
 function Inventory.AddItem(source, item, amount, metadata)
+    if GCore.Security and not GCore.Security.CanMutate('Inventory.AddItem', source, true) then
+        return false
+    end
+
     return call('AddItem', false, source, item, amount, metadata)
 end
 
 function Inventory.RemoveItem(source, item, amount, metadata)
+    if GCore.Security and not GCore.Security.CanMutate('Inventory.RemoveItem', source, true) then
+        return false
+    end
+
     return call('RemoveItem', false, source, item, amount, metadata)
 end
 
@@ -73,6 +81,10 @@ function Inventory.GetItemCount(source, item)
 end
 
 function Inventory.RegisterStash(id, label, slots, weight, owner)
+    if GCore.Security and not GCore.Security.CanMutate('Inventory.RegisterStash') then
+        return false
+    end
+
     return call('RegisterStash', false, id, label, slots, weight, owner)
 end
 

@@ -114,6 +114,10 @@ function Permissions.HasDirectOrGroup(source, permission)
 end
 
 function Permissions.SetGroup(source, group)
+    if GCore.Security and not GCore.Security.CanMutate('SetPermissionGroup', source, true) then
+        return false
+    end
+
     local player = getPlayer(source)
 
     if not player or type(group) ~= 'string' or group == '' then
@@ -180,6 +184,10 @@ function Permissions.GetLevel(source)
 end
 
 function Permissions.Add(source, permission)
+    if GCore.Security and not GCore.Security.CanMutate('AddPermission', source, true) then
+        return false
+    end
+
     local player = getPlayer(source)
 
     if not player or not player.character_id or type(permission) ~= 'string' or permission == '' then
@@ -205,6 +213,10 @@ function Permissions.Add(source, permission)
 end
 
 function Permissions.Remove(source, permission)
+    if GCore.Security and not GCore.Security.CanMutate('RemovePermission', source, true) then
+        return false
+    end
+
     local player = getPlayer(source)
 
     if not player or not player.character_id or type(permission) ~= 'string' or permission == '' then

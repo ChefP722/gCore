@@ -12,6 +12,16 @@ function Callbacks.Register(name, callback)
         return false
     end
 
+    if #name > 100 then
+        if GCore.Security then
+            GCore.Security.Log('rejected', 'callback registration name too long', {
+                name = name
+            })
+        end
+
+        return false
+    end
+
     registeredCallbacks[name] = callback
 
     return true
@@ -61,6 +71,22 @@ end
 
 RegisterNetEvent('gCore:server:callback:trigger', function(name, id, ...)
     local source = source
+
+    if type(name) ~= 'string' or name == '' or #name > 100 or type(id) ~= 'number' then
+        if GCore.Security then
+            GCore.Security.Log('rejected', 'invalid server callback request', {
+                source = source,
+                name = name
+            })
+        end
+
+        return
+    end
+
+    if GCore.Security and not GCore.Security.CheckEvent(source, ('callback:%s'):format(name), (GCore.Config.Security.RateLimits or {}).callback or 500, true) then
+        return
+    end
+
     local callback = registeredCallbacks[name]
 
     if not callback then
@@ -81,6 +107,17 @@ end)
 
 RegisterNetEvent('gCore:server:callback:receive', function(id, ...)
     local source = source
+
+    if type(id) ~= 'number' then
+        if GCore.Security then
+            GCore.Security.Log('rejected', 'invalid client callback response id', {
+                source = source
+            })
+        end
+
+        return
+    end
+
     local pending = pendingClientCallbacks[id]
 
     if not pending or pending.source ~= tonumber(source) then

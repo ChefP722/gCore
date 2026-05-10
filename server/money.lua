@@ -130,6 +130,10 @@ function Money.Get(source, account)
 end
 
 function Money.Set(source, account, amount, reason)
+    if GCore.Security and not GCore.Security.CanMutate('SetMoney', source, true) then
+        return false
+    end
+
     account = normalizeAccount(account)
     amount = tonumber(amount)
 
@@ -197,6 +201,10 @@ function Money.Set(source, account, amount, reason)
 end
 
 function Money.Add(source, account, amount, reason)
+    if GCore.Security and not GCore.Security.CanMutate('AddMoney', source, true) then
+        return false
+    end
+
     account = normalizeAccount(account)
     amount = normalizeAmount(amount)
 
@@ -248,6 +256,10 @@ function Money.Add(source, account, amount, reason)
 end
 
 function Money.Remove(source, account, amount, reason)
+    if GCore.Security and not GCore.Security.CanMutate('RemoveMoney', source, true) then
+        return false
+    end
+
     account = normalizeAccount(account)
     amount = normalizeAmount(amount)
 

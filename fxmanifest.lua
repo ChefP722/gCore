@@ -17,6 +17,7 @@ server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/startup.lua',
     'server/database.lua',
+    'server/security.lua',
     'server/players.lua',
     'server/bridge.lua',
     'server/metadata.lua',

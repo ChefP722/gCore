@@ -179,6 +179,10 @@ function Jobs.CanUse(source, job)
 end
 
 function Jobs.Set(source, job, grade, duty)
+    if GCore.Security and not GCore.Security.CanMutate('SetJob', source, true) then
+        return false
+    end
+
     local player = getPlayer(source)
     job = normalizeJob(job)
 
@@ -206,6 +210,10 @@ function Jobs.Set(source, job, grade, duty)
 end
 
 function Jobs.SetDuty(source, duty)
+    if GCore.Security and not GCore.Security.CanMutate('SetDuty', source, true) then
+        return false
+    end
+
     local player = getPlayer(source)
 
     if not player then

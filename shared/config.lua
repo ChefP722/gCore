@@ -16,6 +16,49 @@ GCore.Config = {
         DefaultReason = 'gCore transaction'
     },
 
+    Security = {
+        enabled = true,
+        logRejected = true,
+
+        TrustedResources = {
+            gCore = true,
+            gMenu = true,
+            gHud = true,
+            gStash = true,
+            gTarget = true,
+            tLib = true,
+            ERS = true,
+            tRadio = true
+        },
+
+        Mutations = {
+            requireTrustedResource = true
+        },
+
+        RateLimits = {
+            defaultEvent = 1000,
+            callback = 500,
+            appearanceSave = 10000,
+            discordSync = 30000
+        },
+
+        Payload = {
+            maxStringLength = 256,
+            maxTableKeys = 64,
+            maxJsonLength = 8192
+        }
+    },
+
+    Metadata = {
+        MaxKeys = 64,
+        MaxJsonLength = 4096,
+        Allowed = {
+            hunger = { type = 'number', min = 0, max = 100 },
+            thirst = { type = 'number', min = 0, max = 100 },
+            stress = { type = 'number', min = 0, max = 100 }
+        }
+    },
+
     Permissions = {
         DefaultGroup = 'user',
         AdminOverride = true,
@@ -171,6 +214,9 @@ GCore.Config = {
     -- gCore owns appearance persistence so optional menu resources can save/load character data.
     CharacterCreation = {
         enabled = true,
-        saveAppearance = true
+        saveAppearance = true,
+        maxComponents = 12,
+        maxProps = 8,
+        maxJsonLength = 8192
     }
 }

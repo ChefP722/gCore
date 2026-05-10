@@ -48,20 +48,83 @@ local function normalizeNumber(value, min, max, fallback)
     return value
 end
 
+local function normalizeFloat(value, min, max, fallback)
+    value = tonumber(value)
+
+    if not value then
+        return fallback
+    end
+
+    if value < min then
+        return min
+    end
+
+    if value > max then
+        return max
+    end
+
+    return value
+end
+
+local function validNestedTable(value, maxKeys, maxJsonLength)
+    if not GCore.Security then
+        return type(value) == 'table'
+    end
+
+    return GCore.Security.ValidateTable(value, maxKeys, maxJsonLength)
+end
+
 local function normalizeAppearance(data)
     if type(data) ~= 'table' then
-        return nil
+        return nil, 'not_table'
+    end
+
+    local ok, reason = validNestedTable(data, 16, Config.maxJsonLength or 8192)
+
+    if not ok then
+        return nil, reason
     end
 
     local model = data.model
 
     if not validModels[model] then
-        return nil
+        return nil, 'invalid_model'
+    end
+
+    if data.components ~= nil and type(data.components) ~= 'table' then
+        return nil, 'components_not_table'
+    end
+
+    if data.props ~= nil and type(data.props) ~= 'table' then
+        return nil, 'props_not_table'
+    end
+
+    if data.heritage ~= nil and type(data.heritage) ~= 'table' then
+        return nil, 'heritage_not_table'
+    end
+
+    if data.hair ~= nil and type(data.hair) ~= 'table' then
+        return nil, 'hair_not_table'
+    end
+
+    if data.overlays ~= nil and type(data.overlays) ~= 'table' then
+        return nil, 'overlays_not_table'
     end
 
     local components = {}
+    local componentCount = 0
 
     for componentId, component in pairs(data.components or {}) do
+        if type(component) ~= 'table' then
+            return nil, 'component_not_table'
+        end
+
+        componentCount = componentCount + 1
+
+        if componentCount > (tonumber(Config.maxComponents) or 12) then
+            return nil, 'too_many_components'
+        end
+
         componentId = tostring(normalizeNumber(componentId, 0, 11, 0))
 
         components[componentId] = {
@@ -71,8 +134,19 @@ local function normalizeAppearance(data)
     end
 
     local props = {}
+    local propCount = 0
 
     for propId, prop in pairs(data.props or {}) do
+        if type(prop) ~= 'table' then
+            return nil, 'prop_not_table'
+        end
+
+        propCount = propCount + 1
+
+        if propCount > (tonumber(Config.maxProps) or 8) then
+            return nil, 'too_many_props'
+        end
+
         propId = tostring(normalizeNumber(propId, 0, 7, 0))
 
         props[propId] = {
@@ -87,8 +161,8 @@ local function normalizeAppearance(data)
         heritage = {
             mother = normalizeNumber(data.heritage and data.heritage.mother, 0, 45, 21),
             father = normalizeNumber(data.heritage and data.heritage.father, 0, 45, 0),
-            shapeMix = tonumber(data.heritage and data.heritage.shapeMix) or 0.5,
-            skinMix = tonumber(data.heritage and data.heritage.skinMix) or 0.5
+            shapeMix = normalizeFloat(data.heritage and data.heritage.shapeMix, 0.0, 1.0, 0.5),
+            skinMix = normalizeFloat(data.heritage and data.heritage.skinMix, 0.0, 1.0, 0.5)
         },
         hair = {
             style = normalizeNumber(data.hair and data.hair.style, 0, 80, 0),
@@ -116,6 +190,10 @@ function Characters.GetAppearance(source)
 end
 
 function Characters.SaveAppearance(source, data)
+    if GCore.Security and not GCore.Security.CanMutate('SaveAppearance', source, true) then
+        return false, 'Not authorized.'
+    end
+
     if not isEnabled() or Config.saveAppearance == false then
         return false, 'Character creation is disabled.'
     end
@@ -126,13 +204,30 @@ function Characters.SaveAppearance(source, data)
         return false, 'Player is not loaded.'
     end
 
-    local appearance = normalizeAppearance(data)
+    local appearance, reason = normalizeAppearance(data)
 
     if not appearance then
+        if GCore.Security then
+            GCore.Security.Log('rejected', 'appearance validation failed', {
+                source = source,
+                reason = reason
+            })
+        end
+
         return false, 'Invalid appearance data.'
     end
 
-    local encoded = json.encode(appearance)
+    local success, encoded = pcall(json.encode, appearance)
+
+    if not success or type(encoded) ~= 'string' or #encoded > (tonumber(Config.maxJsonLength) or 8192) then
+        if GCore.Security then
+            GCore.Security.Log('rejected', 'appearance encode failed or payload too large', {
+                source = source
+            })
+        end
+
+        return false, 'Invalid appearance data.'
+    end
 
     Database.Execute('UPDATE gcore_characters SET appearance = ? WHERE id = ?', {
         encoded,
@@ -149,7 +244,7 @@ end
 RegisterNetEvent('gCore:server:character:requestAppearance', function()
     local source = source
 
-    if not isEnabled() then
+    if not isEnabled() or (GCore.Security and not GCore.Security.CheckEvent(source, 'character:requestAppearance', 2000, true)) then
         return
     end
 
@@ -161,6 +256,12 @@ end)
 
 RegisterNetEvent('gCore:server:character:saveAppearance', function(data)
     local source = source
+
+    if GCore.Security and not GCore.Security.CheckEvent(source, 'character:saveAppearance', (GCore.Config.Security.RateLimits or {}).appearanceSave or 10000, true) then
+        TriggerClientEvent('gCore:client:character:saveResult', source, false, 'Please wait before saving appearance again.')
+        return
+    end
+
     local success, message, appearance = Characters.SaveAppearance(source, data)
 
     TriggerClientEvent('gCore:client:character:saveResult', source, success, message, appearance)

@@ -12,6 +12,7 @@ It owns player identity, character data, metadata, jobs-as-data, money, permissi
 
 ## Docs
 
+- [Security Hardening](docs/security.md)
 - [Inventory And UI Provider Adapters](docs/adapters.md)
 - [Qbox Job Resources With gCore](docs/integrations/qbox-job-integration.md)
 - [QBCore Job Resources With gCore](docs/integrations/qbcore-job-integration.md)

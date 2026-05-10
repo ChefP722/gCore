@@ -4,6 +4,7 @@ GCore.Discord = GCore.Discord or {}
 local Discord = GCore.Discord
 local Config = (GCore.Config and GCore.Config.Discord) or {}
 local RoleCache = {}
+local RoleFetchPending = {}
 
 local function debugLog(message)
     if GCore.Config and GCore.Config.Debug == true then
@@ -195,6 +196,30 @@ function Discord:FetchMemberRoles(discordId, cb)
         return
     end
 
+    if RoleFetchPending[discordId] then
+        RoleFetchPending[discordId][#RoleFetchPending[discordId] + 1] = cb
+        debugLog(('Queued Discord role lookup for %s.'):format(discordId))
+        return
+    end
+
+    RoleFetchPending[discordId] = { cb }
+
+    local function finish(result, reason)
+        if result == false then
+            RoleCache[discordId] = {
+                roles = {},
+                expiresAt = os.time() + math.min(cacheDuration(), 60)
+            }
+        end
+
+        local pending = RoleFetchPending[discordId] or {}
+        RoleFetchPending[discordId] = nil
+
+        for _, pendingCallback in ipairs(pending) do
+            pendingCallback(result, reason)
+        end
+    end
+
     local url = ('https://discord.com/api/v10/guilds/%s/members/%s'):format(Config.GuildId, discordId)
 
     PerformHttpRequest(url, function(status, body)
@@ -203,35 +228,41 @@ function Discord:FetchMemberRoles(discordId, cb)
 
             if ok and type(data) == 'table' and type(data.roles) == 'table' then
                 setCached(discordId, data.roles)
-                cb(data.roles, 'api')
+                finish(data.roles, 'api')
                 return
             end
 
             debugLog(('Invalid Discord member response for %s.'):format(discordId))
-            cb(false, 'invalid_response')
+            finish(false, 'invalid_response')
             return
         end
 
         if status == 401 or status == 403 then
             debugLog('Discord API rejected the configured bot credentials or guild access.')
-            cb(false, 'auth_failed')
+            finish(false, 'auth_failed')
             return
         end
 
         if status == 404 then
             debugLog(('Discord member %s was not found in the configured guild.'):format(discordId))
-            cb(false, 'not_found')
+            finish(false, 'not_found')
             return
         end
 
         if status == 429 then
             debugLog(('Discord API rate limited role lookup for %s.'):format(discordId))
-            cb(false, 'rate_limited')
+            if GCore.Security then
+                GCore.Security.Log('discord_rate_limit', 'Discord API rate limited role lookup', {
+                    discord = discordId
+                })
+            end
+
+            finish(false, 'rate_limited')
             return
         end
 
         debugLog(('Discord API role lookup failed for %s with status %s.'):format(discordId, tostring(status)))
-        cb(false, 'request_failed')
+        finish(false, 'request_failed')
     end, 'GET', '', {
         ['Authorization'] = ('Bot %s'):format(Config.BotToken),
         ['Content-Type'] = 'application/json'
@@ -330,6 +361,10 @@ function Discord:HasPermission(source, permission)
 end
 
 function Discord:SyncPlayer(source)
+    if source and GCore.Security and not GCore.Security.CheckRateLimit(source, 'discord:sync', (GCore.Config.Security.RateLimits or {}).discordSync or 30000) then
+        return false, 'cooldown'
+    end
+
     if not self:IsEnabled() then
         return false, 'disabled'
     end
@@ -341,7 +376,12 @@ function Discord:SyncPlayer(source)
         return false, 'no_discord'
     end
 
-    RoleCache[discordId] = nil
+    local cached = getCached(discordId)
+
+    if cached then
+        TriggerEvent('gCore:server:discord:rolesUpdated', source, discordId, cached)
+        return true, 'cache'
+    end
 
     self:FetchMemberRoles(discordId, function(roles, reason)
         if roles then
@@ -374,6 +414,17 @@ end)
 RegisterNetEvent('gCore:server:discord:syncPlayer', function(target)
     local caller = tonumber(source) or 0
     local targetSource = caller > 0 and caller or tonumber(target)
+
+    if caller > 0 and not canQueryTarget(caller, targetSource) then
+        if GCore.Security then
+            GCore.Security.Log('unauthorized', 'discord sync target rejected', {
+                source = caller,
+                target = targetSource
+            })
+        end
+
+        return
+    end
 
     Discord:SyncPlayer(targetSource)
 end)

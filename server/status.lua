@@ -73,7 +73,7 @@ function Status.Get(source, status)
 end
 
 function Status.Set(source, status, value, reason)
-    if GCore.Security and not GCore.Security.CanMutate('SetStatus', source, true) then
+    if not GCore.Security.CanMutate('SetStatus', source, true) then
         return false
     end
 
@@ -101,7 +101,7 @@ function Status.Set(source, status, value, reason)
 end
 
 function Status.Add(source, status, amount, reason)
-    if GCore.Security and not GCore.Security.CanMutate('AddStatus', source, true) then
+    if not GCore.Security.CanMutate('AddStatus', source, true) then
         return false
     end
 
@@ -115,7 +115,7 @@ function Status.Add(source, status, amount, reason)
 end
 
 function Status.Remove(source, status, amount, reason)
-    if GCore.Security and not GCore.Security.CanMutate('RemoveStatus', source, true) then
+    if not GCore.Security.CanMutate('RemoveStatus', source, true) then
         return false
     end
 

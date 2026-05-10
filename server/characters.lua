@@ -67,10 +67,6 @@ local function normalizeFloat(value, min, max, fallback)
 end
 
 local function validNestedTable(value, maxKeys, maxJsonLength)
-    if not GCore.Security then
-        return type(value) == 'table'
-    end
-
     return GCore.Security.ValidateTable(value, maxKeys, maxJsonLength)
 end
 
@@ -190,7 +186,7 @@ function Characters.GetAppearance(source)
 end
 
 function Characters.SaveAppearance(source, data)
-    if GCore.Security and not GCore.Security.CanMutate('SaveAppearance', source, true) then
+    if not GCore.Security.CanMutate('SaveAppearance', source, true) then
         return false, 'Not authorized.'
     end
 
@@ -207,12 +203,10 @@ function Characters.SaveAppearance(source, data)
     local appearance, reason = normalizeAppearance(data)
 
     if not appearance then
-        if GCore.Security then
-            GCore.Security.Log('rejected', 'appearance validation failed', {
-                source = source,
-                reason = reason
-            })
-        end
+        GCore.Security.Log('rejected', 'appearance validation failed', {
+            source = source,
+            reason = reason
+        })
 
         return false, 'Invalid appearance data.'
     end
@@ -220,11 +214,9 @@ function Characters.SaveAppearance(source, data)
     local success, encoded = pcall(json.encode, appearance)
 
     if not success or type(encoded) ~= 'string' or #encoded > (tonumber(Config.maxJsonLength) or 8192) then
-        if GCore.Security then
-            GCore.Security.Log('rejected', 'appearance encode failed or payload too large', {
-                source = source
-            })
-        end
+        GCore.Security.Log('rejected', 'appearance encode failed or payload too large', {
+            source = source
+        })
 
         return false, 'Invalid appearance data.'
     end
@@ -244,7 +236,7 @@ end
 RegisterNetEvent('gCore:server:character:requestAppearance', function()
     local source = source
 
-    if not isEnabled() or (GCore.Security and not GCore.Security.CheckEvent(source, 'character:requestAppearance', 2000, true)) then
+    if not isEnabled() or not GCore.Security.CheckEvent(source, 'character:requestAppearance', 2000, true) then
         return
     end
 
@@ -257,7 +249,7 @@ end)
 RegisterNetEvent('gCore:server:character:saveAppearance', function(data)
     local source = source
 
-    if GCore.Security and not GCore.Security.CheckEvent(source, 'character:saveAppearance', (GCore.Config.Security.RateLimits or {}).appearanceSave or 10000, true) then
+    if not GCore.Security.CheckEvent(source, 'character:saveAppearance', GCore.Security.GetCooldown('appearanceSave', 10000), true) then
         TriggerClientEvent('gCore:client:character:saveResult', source, false, 'Please wait before saving appearance again.')
         return
     end

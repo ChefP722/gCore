@@ -58,7 +58,7 @@ function Licenses.Get(characterId)
 end
 
 function Licenses.Add(characterId, licenseType, data, issuedBy, expiresAt)
-    if GCore.Security and not GCore.Security.CanMutate('AddLicense') then
+    if not GCore.Security.CanMutate('AddLicense') then
         return false
     end
 
@@ -67,16 +67,14 @@ function Licenses.Add(characterId, licenseType, data, issuedBy, expiresAt)
     end
 
     if #licenseType > 64 then
-        if GCore.Security then
-            GCore.Security.Log('rejected', 'license type too long', {
-                license = licenseType
-            })
-        end
+        GCore.Security.Log('rejected', 'license type too long', {
+            license = licenseType
+        })
 
         return false
     end
 
-    if data ~= nil and GCore.Security then
+    if data ~= nil then
         local ok, reason = GCore.Security.ValidateTable(data, 32, 2048)
 
         if not ok then
@@ -106,7 +104,7 @@ function Licenses.Add(characterId, licenseType, data, issuedBy, expiresAt)
 end
 
 function Licenses.Remove(characterId, licenseType)
-    if GCore.Security and not GCore.Security.CanMutate('RemoveLicense') then
+    if not GCore.Security.CanMutate('RemoveLicense') then
         return false
     end
 

@@ -34,7 +34,7 @@ local function normalize(row)
 end
 
 local function validateJsonPayload(name, value, maxKeys, maxJsonLength)
-    if value == nil or not GCore.Security then
+    if value == nil then
         return true
     end
 
@@ -52,7 +52,7 @@ local function validateJsonPayload(name, value, maxKeys, maxJsonLength)
 end
 
 function Vehicles.Create(characterId, plate, model, props, garage, metadata)
-    if GCore.Security and not GCore.Security.CanMutate('CreateOwnedVehicle') then
+    if not GCore.Security.CanMutate('CreateOwnedVehicle') then
         return nil
     end
 
@@ -63,12 +63,10 @@ function Vehicles.Create(characterId, plate, model, props, garage, metadata)
     end
 
     if #plate > 16 or #model > 64 then
-        if GCore.Security then
-            GCore.Security.Log('rejected', 'vehicle create rejected for oversized plate/model', {
-                plate = plate,
-                model = model
-            })
-        end
+        GCore.Security.Log('rejected', 'vehicle create rejected for oversized plate/model', {
+            plate = plate,
+            model = model
+        })
 
         return nil
     end
@@ -119,7 +117,7 @@ function Vehicles.GetByCharacter(characterId)
 end
 
 function Vehicles.Update(vehicleId, data)
-    if GCore.Security and not GCore.Security.CanMutate('UpdateOwnedVehicle') then
+    if not GCore.Security.CanMutate('UpdateOwnedVehicle') then
         return false
     end
 
@@ -165,7 +163,7 @@ function Vehicles.Update(vehicleId, data)
 end
 
 function Vehicles.Delete(vehicleId)
-    if GCore.Security and not GCore.Security.CanMutate('DeleteOwnedVehicle') then
+    if not GCore.Security.CanMutate('DeleteOwnedVehicle') then
         return false
     end
 

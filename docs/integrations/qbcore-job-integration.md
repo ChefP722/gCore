@@ -1,6 +1,6 @@
 # QBCore Job Resources With gCore
 
-gCore can run QBCore-style job resources without becoming QBCore. The job resource should own the gameplay loop, while gCore owns player data, job state, money, permissions, metadata, licenses, and saved records.
+gCore supports QBCore-style job resources without becoming QBCore. The bridge exists so server owners can drag in those resources and adapt them cleanly while gCore remains the source of truth for player data, job state, money, permissions, metadata, licenses, and saved records.
 
 tLib can be used for UI, prompts, menus, progress, and notifications. It should not be the source of truth for money or job state.
 
@@ -263,4 +263,4 @@ end)
 
 ## Recommended Rule
 
-Do not write directly into gCore database tables from a job resource. Use exports/events so gCore remains the source of truth and can bridge standalone/QBCore/Qbox-style behavior cleanly.
+Do not write directly into gCore database tables from a job resource. Use exports/events so gCore remains the source of truth while QBCore/Qbox-style resources stay compatible.

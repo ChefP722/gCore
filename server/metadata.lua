@@ -26,32 +26,25 @@ end
 
 function Metadata.Set(source, key, value)
     if type(key) ~= 'string' or key == '' then
-        if GCore.Security then
-            GCore.Security.Log('rejected', 'invalid metadata key', { source = source })
-        end
+        GCore.Security.Log('rejected', 'invalid metadata key', { source = source })
         return false
     end
 
-    if GCore.Security and not GCore.Security.CanMutate('SetMetadata', source, true) then
+    if not GCore.Security.CanMutate('SetMetadata', source, true) then
         return false
     end
 
-    if GCore.Security then
-        local allowed = GCore.Config
-            and GCore.Config.Metadata
-            and GCore.Config.Metadata.Allowed
-            and GCore.Config.Metadata.Allowed[key]
+    local allowed = GCore.Security.GetMetadataSchema()[key]
 
-        if not allowed then
-            GCore.Security.Log('rejected', 'metadata key is not allowed', {
-                source = source,
-                key = key
-            })
-            return false
-        end
+    if not allowed then
+        GCore.Security.Log('rejected', 'metadata key is not allowed', {
+            source = source,
+            key = key
+        })
+        return false
     end
 
-    if value ~= nil and GCore.Security then
+    if value ~= nil then
         local valid, reason = GCore.Security.ValidateMetadata(key, value)
 
         if not valid then
@@ -73,10 +66,9 @@ function Metadata.Set(source, key, value)
     player.metadata = player.metadata or {}
 
     if value ~= nil and player.metadata[key] == nil then
-        local metadataConfig = (GCore.Config and GCore.Config.Metadata) or {}
-        local maxKeys = tonumber(metadataConfig.MaxKeys) or 64
+        local maxKeys = GCore.Security.GetMetadataMaxKeys()
 
-        if GCore.Security and GCore.Security.TableKeyCount(player.metadata, maxKeys) >= maxKeys then
+        if GCore.Security.TableKeyCount(player.metadata, maxKeys) >= maxKeys then
             GCore.Security.Log('rejected', 'metadata key limit reached', {
                 source = source,
                 key = key
@@ -102,7 +94,7 @@ function Metadata.Set(source, key, value)
 end
 
 function Metadata.Add(source, key, value)
-    if GCore.Security and not GCore.Security.CanMutate('AddMetadata', source, true) then
+    if not GCore.Security.CanMutate('AddMetadata', source, true) then
         return false
     end
 
@@ -128,23 +120,18 @@ function Metadata.Add(source, key, value)
 end
 
 function Metadata.Remove(source, key)
-    if GCore.Security and not GCore.Security.CanMutate('RemoveMetadata', source, true) then
+    if not GCore.Security.CanMutate('RemoveMetadata', source, true) then
         return false
     end
 
-    if GCore.Security then
-        local allowed = GCore.Config
-            and GCore.Config.Metadata
-            and GCore.Config.Metadata.Allowed
-            and GCore.Config.Metadata.Allowed[key]
+    local allowed = GCore.Security.GetMetadataSchema()[key]
 
-        if not allowed then
-            GCore.Security.Log('rejected', 'metadata remove rejected for unknown key', {
-                source = source,
-                key = key
-            })
-            return false
-        end
+    if not allowed then
+        GCore.Security.Log('rejected', 'metadata remove rejected for unknown key', {
+            source = source,
+            key = key
+        })
+        return false
     end
 
     return Metadata.Set(source, key, nil)

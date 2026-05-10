@@ -1,6 +1,6 @@
 # gCore Security Hardening
 
-gCore stays lightweight and modular, but mutation paths are now guarded by one shared security layer.
+gCore stays lightweight and modular, but mutation paths are guarded by one enforced security layer. Validation, logging, metadata schema checks, payload rejection, protected mutation exports, raw database restrictions, and event/callback cooldown checks are core behavior and are not configurable off-switches.
 
 ## Trusted Mutation Resources
 
@@ -31,23 +31,21 @@ Server console/internal gCore calls continue to work without adding a resource e
 
 ## Metadata Schema
 
-Metadata is allowlisted by `Config.Metadata.Allowed`. Unknown keys are rejected to avoid accidental unbounded player data.
+Metadata is allowlisted inside gCore. Unknown keys are rejected to avoid accidental unbounded player data. The default core schema includes:
 
 ```lua
-Metadata = {
-    Allowed = {
-        hunger = { type = 'number', min = 0, max = 100 },
-        ['trucker:rep'] = { type = 'number', min = 0, max = 100000 },
-        ['police:callsign'] = { type = 'string', maxLength = 16 }
-    }
-}
+hunger = { type = 'number', min = 0, max = 100 }
+thirst = { type = 'number', min = 0, max = 100 }
+stress = { type = 'number', min = 0, max = 100 }
 ```
 
-For resource-specific data, prefix keys with the resource or system name.
+Resource-specific metadata should be added deliberately in gCore code with a bounded schema, not by accepting arbitrary keys from config or client payloads.
 
 ## Events And Cooldowns
 
 Client net events and callbacks validate source/player state and use per-player cooldown buckets. Appearance saves have a dedicated cooldown. Discord sync requests are cached and queued so repeated sync calls do not fan out into repeated Discord HTTP requests.
+
+Cooldown durations are tuning values in `Config.Security.Cooldowns`; the validation and cooldown enforcement itself cannot be disabled from config.
 
 Security rejections are logged with a `[gCore:Security]` prefix.
 

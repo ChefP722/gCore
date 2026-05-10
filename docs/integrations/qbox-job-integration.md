@@ -1,6 +1,6 @@
 # Qbox Job Resources With gCore
 
-gCore is designed to be the player/data layer, not a full gameplay framework. A job resource can be written in a Qbox/QBCore style and still work smoothly with gCore by using gCore exports for player state, money, permissions, metadata, and licenses.
+gCore is designed to be the player/data layer, not a full gameplay framework. The bridge exists so Qbox/QBCore-style resources can be dropped into a gCore server and adapted cleanly while gCore remains the source of truth for player state, money, permissions, metadata, and licenses.
 
 tLib should be treated as the optional utility/UI layer. Use it for menus, prompts, notifications, and interaction polish, but keep job data and payouts going through gCore.
 
@@ -130,7 +130,7 @@ Client scripts can read statebags without calling the server every time.
 
 ## Money And Payouts
 
-Always pay through gCore. That lets standalone mode, QBCore/Qbox bridges, and transaction logging stay consistent.
+Always pay through gCore. That keeps standalone mode, QBCore/Qbox compatibility resources, and transaction logging consistent.
 
 ```lua
 exports.gCore:AddMoney(source, 'bank', 250, 'Mechanic repair payout')
@@ -258,7 +258,7 @@ RegisterNetEvent('mechanic:server:completeRepair', function()
 end)
 ```
 
-## Bridging A Qbox Job Resource
+## Adapting A Qbox Job Resource
 
 When porting a Qbox job, look for these common calls:
 

@@ -456,7 +456,7 @@ function GCore.Players.GetPlayerByIdentifier(identifier)
 end
 
 function GCore.Players.SavePlayer(source)
-    if GCore.Security and not GCore.Security.CanMutate('SavePlayer', source, true) then
+    if not GCore.Security.CanMutate('SavePlayer', source, true) then
         return false
     end
 
@@ -464,7 +464,7 @@ function GCore.Players.SavePlayer(source)
 end
 
 function GCore.Players.SaveAll()
-    if GCore.Security and not GCore.Security.CanMutate('SaveAllPlayers') then
+    if not GCore.Security.CanMutate('SaveAllPlayers') then
         return 0
     end
 

@@ -5,12 +5,21 @@ local Security = GCore.Security
 local Config = (GCore.Config and GCore.Config.Security) or {}
 local rateLimits = {}
 
+local Defaults = {
+    maxStringLength = 256,
+    maxTableKeys = 64,
+    maxJsonLength = 8192,
+    metadataMaxKeys = 64,
+    metadataMaxJsonLength = 4096,
+    metadataSchema = {
+        hunger = { type = 'number', min = 0, max = 100 },
+        thirst = { type = 'number', min = 0, max = 100 },
+        stress = { type = 'number', min = 0, max = 100 }
+    }
+}
+
 local function now()
     return GetGameTimer()
-end
-
-local function logEnabled()
-    return Config.logRejected ~= false
 end
 
 local function contextString(context)
@@ -28,11 +37,20 @@ local function contextString(context)
 end
 
 function Security.Log(kind, message, context)
-    if not logEnabled() then
-        return
-    end
-
     print(('[gCore:Security] %s: %s%s'):format(kind or 'info', message or '', contextString(context)))
+end
+
+function Security.GetCooldown(name, fallback)
+    local cooldowns = Config.Cooldowns or {}
+    return tonumber(cooldowns[name]) or fallback
+end
+
+function Security.GetMetadataSchema()
+    return Defaults.metadataSchema
+end
+
+function Security.GetMetadataMaxKeys()
+    return Defaults.metadataMaxKeys
 end
 
 function Security.ValidSource(source, requireLoaded)
@@ -83,7 +101,7 @@ function Security.CheckEvent(source, eventName, cooldownMs, requireLoaded)
         return false
     end
 
-    return Security.CheckRateLimit(source, eventName, cooldownMs or ((Config.RateLimits or {}).defaultEvent or 1000))
+    return Security.CheckRateLimit(source, eventName, cooldownMs or Security.GetCooldown('defaultEvent', 1000))
 end
 
 function Security.GetInvokingResource()
@@ -97,10 +115,6 @@ function Security.GetInvokingResource()
 end
 
 function Security.IsTrustedResource(action)
-    if Config.enabled == false or (Config.Mutations and Config.Mutations.requireTrustedResource == false) then
-        return true
-    end
-
     local resource = Security.GetInvokingResource()
 
     if not resource or resource == GetCurrentResourceName() then
@@ -166,7 +180,7 @@ function Security.JsonLength(value)
 end
 
 function Security.ValidateString(value, maxLength)
-    return type(value) == 'string' and value ~= '' and #value <= (tonumber(maxLength) or ((Config.Payload or {}).maxStringLength or 256))
+    return type(value) == 'string' and value ~= '' and #value <= (tonumber(maxLength) or Defaults.maxStringLength)
 end
 
 function Security.ValidateTable(value, maxKeys, maxJsonLength)
@@ -174,7 +188,10 @@ function Security.ValidateTable(value, maxKeys, maxJsonLength)
         return false, 'not_table'
     end
 
-    if Security.TableKeyCount(value, maxKeys or ((Config.Payload or {}).maxTableKeys or 64)) > (maxKeys or ((Config.Payload or {}).maxTableKeys or 64)) then
+    maxKeys = maxKeys or Defaults.maxTableKeys
+    maxJsonLength = maxJsonLength or Defaults.maxJsonLength
+
+    if Security.TableKeyCount(value, maxKeys) > maxKeys then
         return false, 'too_many_keys'
     end
 
@@ -184,7 +201,7 @@ function Security.ValidateTable(value, maxKeys, maxJsonLength)
         return false, 'json_encode_failed'
     end
 
-    if jsonLength > (maxJsonLength or ((Config.Payload or {}).maxJsonLength or 8192)) then
+    if jsonLength > maxJsonLength then
         return false, 'payload_too_large'
     end
 
@@ -192,8 +209,7 @@ function Security.ValidateTable(value, maxKeys, maxJsonLength)
 end
 
 function Security.ValidateMetadata(key, value)
-    local metadataConfig = (GCore.Config and GCore.Config.Metadata) or {}
-    local schema = metadataConfig.Allowed or {}
+    local schema = Defaults.metadataSchema
     local rule = type(key) == 'string' and schema[key] or nil
 
     if not rule then
@@ -221,7 +237,7 @@ function Security.ValidateMetadata(key, value)
     elseif rule.type == 'string' and #value > (rule.maxLength or 256) then
         return false, 'string_too_large'
     elseif rule.type == 'table' then
-        local ok, reason = Security.ValidateTable(value, rule.maxKeys or 32, rule.maxJsonLength or metadataConfig.MaxJsonLength or 4096)
+        local ok, reason = Security.ValidateTable(value, rule.maxKeys or 32, rule.maxJsonLength or Defaults.metadataMaxJsonLength)
 
         if not ok then
             return false, reason

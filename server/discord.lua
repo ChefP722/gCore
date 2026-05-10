@@ -251,11 +251,9 @@ function Discord:FetchMemberRoles(discordId, cb)
 
         if status == 429 then
             debugLog(('Discord API rate limited role lookup for %s.'):format(discordId))
-            if GCore.Security then
-                GCore.Security.Log('discord_rate_limit', 'Discord API rate limited role lookup', {
-                    discord = discordId
-                })
-            end
+            GCore.Security.Log('discord_rate_limit', 'Discord API rate limited role lookup', {
+                discord = discordId
+            })
 
             finish(false, 'rate_limited')
             return
@@ -361,7 +359,7 @@ function Discord:HasPermission(source, permission)
 end
 
 function Discord:SyncPlayer(source)
-    if source and GCore.Security and not GCore.Security.CheckRateLimit(source, 'discord:sync', (GCore.Config.Security.RateLimits or {}).discordSync or 30000) then
+    if source and not GCore.Security.CheckRateLimit(source, 'discord:sync', GCore.Security.GetCooldown('discordSync', 30000)) then
         return false, 'cooldown'
     end
 
@@ -416,12 +414,10 @@ RegisterNetEvent('gCore:server:discord:syncPlayer', function(target)
     local targetSource = caller > 0 and caller or tonumber(target)
 
     if caller > 0 and not canQueryTarget(caller, targetSource) then
-        if GCore.Security then
-            GCore.Security.Log('unauthorized', 'discord sync target rejected', {
-                source = caller,
-                target = targetSource
-            })
-        end
+        GCore.Security.Log('unauthorized', 'discord sync target rejected', {
+            source = caller,
+            target = targetSource
+        })
 
         return
     end

@@ -18,11 +18,11 @@ local function detectFramework()
         return configured
     end
 
-    if isStarted('qbx_core') then
+    if isStarted('qbx_core') or isStarted('gBridge_qbox') then
         return 'qbox'
     end
 
-    if isStarted('qb-core') then
+    if isStarted('qb-core') or isStarted('gBridge_qbcore') then
         return 'qbcore'
     end
 
@@ -42,6 +42,14 @@ local function getQBCore()
         if success then
             qbCore = core
         end
+    elseif isStarted('gBridge_qbcore') then
+        local success, core = pcall(function()
+            return exports.gBridge_qbcore:GetCoreObject()
+        end)
+
+        if success then
+            qbCore = core
+        end
     end
 
     return qbCore
@@ -50,7 +58,7 @@ end
 function Bridge.GetFramework()
     if not detectedFramework then
         detectedFramework = detectFramework()
-        print(('[gCore] Bridge mode: %s'):format(detectedFramework))
+        print(('[gCore] Framework compatibility mode: %s'):format(detectedFramework))
     end
 
     return detectedFramework
@@ -66,6 +74,12 @@ function Bridge.GetFrameworkPlayer(source)
     if framework == 'qbox' and isStarted('qbx_core') then
         local success, player = pcall(function()
             return exports.qbx_core:GetPlayer(source)
+        end)
+
+        return success and player or nil
+    elseif framework == 'qbox' and isStarted('gBridge_qbox') then
+        local success, player = pcall(function()
+            return exports.gBridge_qbox:GetPlayer(source)
         end)
 
         return success and player or nil
